@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>成音設備維護保養與維修追蹤系統</title>
+  <!-- 載入 Inter 與繁體中文字體支援 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            console: {
+              bg: '#0b0f17',
+              panel: '#121826',
+              card: '#182032',
+              border: '#263148',
+              accent: '#22d3ee',
+              signal: '#10b981',
+              warn: '#f59e0b',
+              danger: '#ef4444'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* 專業成音控台微調樣式與自訂捲軸 */
+    body {
+      background-color: #0b0f17;
+      color: #e2e8f0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .chip-btn {
+      transition: all 0.14s ease;
+      user-select: none;
+    }
+    .chip-btn:active {
+      transform: scale(0.97);
+    }
+    .toast-enter {
+      animation: toastIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-console-bg text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 border-b border-console-border bg-console-bg/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/30 bg-cyan-500/10 text-cyan-300 shadow-inner">
+          <!-- 成音控制台 SVG 圖示 -->
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3" stroke-linecap="round" />
+            <circle cx="4" cy="12" r="2" />
+            <circle cx="12" cy="10" r="2" />
+            <circle cx="20" cy="14" r="2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white sm:text-lg">
+            成音設備維護保養與維修追蹤
+          </h1>
+          <p class="text-xs text-slate-400">
+            一棚～十棚· A404混音室 · HDOB1/2 · AUDIO VAN · 4KOB · 成音庫房
+          </p>
+        </div>
+      </div>
+
+      <!-- 主分頁切換（手機與桌機皆友善） -->
+      <nav class="flex w-full items-center gap-1.5 rounded-xl border border-console-border bg-console-panel p-1 sm:w-auto" role="tablist">
+        <button id="tab-report" role="tab" aria-selected="true" onclick="switchTab('report')"
+          class="flex-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:flex-initial sm:text-sm bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
+          本次保養回報
+        </button>
+        <button id="tab-tracker" role="tab" aria-selected="false" onclick="switchTab('tracker')"
+          class="flex-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:flex-initial sm:text-sm text-slate-400 hover:text-white flex items-center justify-center gap-1.5">
+          維修追蹤欄
+          <span id="openTrackerBadge" class="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-300 border border-amber-400/30">0</span>
+        </button>
+        <button id="tab-history" role="tab" aria-selected="false" onclick="switchTab('history')"
+          class="flex-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:flex-initial sm:text-sm text-slate-400 hover:text-white">
+          歷史紀錄
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <!-- ==================== 分頁 1：本次保養回報 ==================== -->
+    <section id="view-report" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <!-- 左側表單區（7 欄） -->
+      <div class="space-y-5 lg:col-span-7">
+        <!-- 1. 日期時間 -->
+        <div class="rounded-2xl border border-console-border bg-console-panel p-4 sm:p-5 shadow-lg">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <label for="reportDatetime" class="flex items-center gap-2 text-sm font-semibold text-cyan-300">
+              <span class="inline-block h-2 w-2 rounded-full bg-cyan-400"></span>
+              1. 維護日期與時間（自動填入）
+            </label>
+            <button type="button" onclick="resetDatetimeNow()"
+              class="rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20 transition">
+              重設為現在
+            </button>
+          </div>
+          <input id="reportDatetime" type="datetime-local" onchange="updatePreview()"
+            class="w-full rounded-xl border border-console-border bg-console-card px-3.5 py-3 text-sm text-white focus:border-cyan-400 focus:outline-none" />
+        </div>
+
+        <!-- 2. 人員勾選 -->
+        <div class="rounded-2xl border border-console-border bg-console-panel p-4 sm:p-5 shadow-lg">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="inline-block h-2 w-2 rounded-full bg-emerald-400"></span>
+              <h2 class="text-sm font-semibold text-emerald-300">2. 保養人員（可複選）</h2>
+              <span id="selectedStaffCount" class="rounded-md bg-slate-800 px-2 py-0.5 text-xs text-slate-300">已選 0 人</span>
+            </div>
+            <button type="button" onclick="toggleManageStaff()"
+              class="text-xs font-medium text-slate-400 hover:text-cyan-300 underline underline-offset-4">
+              管理人員名單
+            </button>
+          </div>
+
+          <div id="staffChips" class="flex flex-wrap gap-2"></div>
+
+          <!-- 新增 / 管理人員區塊 -->
+          <div id="staffManagePanel" class="mt-4 hidden rounded-xl border border-console-border bg-console-bg/70 p-3">
+            <div class="flex gap-2">
+              <input id="newStaffInput" type="text" placeholder="輸入新人員姓名..." onkeydown="if(event.key==='Enter') addStaff()"
+                class="flex-1 rounded-lg border border-console-border bg-console-card px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none" />
+              <button type="button" onclick="addStaff()"
+                class="rounded-lg bg-emerald-500/20 border border-emerald-400/40 px-4 py-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-500/30">
+                + 新增
+              </button>
+            </div>
+            <p class="mt-2 text-[11px] text-slate-400">點擊人員方塊右側 × 可從名單移除（會自動儲存於本機瀏覽器）。</p>
+          </div>
+        </div>
+
+        <!-- 3. 地點勾選 -->
+        <div class="rounded-2xl border border-console-border bg-console-panel p-4 sm:p-5 shadow-lg">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="inline-block h-2 w-2 rounded-full bg-indigo-400"></span>
+              <h2 class="text-sm font-semibold text-indigo-300">3. 維護地點（可複選）</h2>
+              <span id="selectedLocationCount" class="rounded-md bg-slate-800 px-2 py-0.5 text-xs text-slate-300">已選 0 處</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="selectStudiosOnly()"
+                class="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-300 hover:border-indigo-400/50 hover:text-white">
+                全選棚區
+              </button>
+              <button type="button" onclick="selectAllLocations()"
+                class="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-300 hover:border-indigo-400/50 hover:text-white">
+                全選
+              </button>
+              <button type="button" onclick="clearLocations()"
+                class="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-400 hover:text-white">
+                清除
+              </button>
+            </div>
+          </div>
+
+          <div id="locationChips" class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4"></div>
+
+          <!-- 自訂新增地點與重設預設 -->
+          <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+            <input id="newLocationInput" type="text" placeholder="自訂地點（例如：主控室、剪輯室、HDOB3）..." onkeydown="if(event.key==='Enter') addLocation()"
+              class="flex-1 rounded-xl border border-console-border bg-console-card px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-400 focus:outline-none" />
+            <button type="button" onclick="addLocation()"
+              class="rounded-xl border border-indigo-400/40 bg-indigo-500/20 px-4 py-2 text-sm font-semibold text-indigo-200 hover:bg-indigo-500/30 whitespace-nowrap">
+              + 新增地點
+            </button>
+            <button type="button" onclick="resetDefaultLocations()"
+              class="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-300 hover:border-cyan-400/40 hover:text-cyan-200 whitespace-nowrap">
+              重設預設地點
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. 設備狀況 -->
+        <div class="rounded-2xl border border-console-border bg-console-panel p-4 sm:p-5 shadow-lg">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="inline-block h-2 w-2 rounded-full bg-amber-400"></span>
+              <h2 class="text-sm font-semibold text-amber-300">4. 設備狀況與維修處理</h2>
+            </div>
+          </div>
+
+          <!-- 一切正常開關 -->
+          <label class="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 transition hover:bg-emerald-500/15">
+            <div class="flex items-center gap-3">
+              <input id="allNormalCheckbox" type="checkbox" checked onchange="handleNormalChange()"
+                class="h-5 w-5 rounded border-emerald-400 accent-emerald-500" />
+              <div>
+                <div class="text-sm font-bold text-emerald-300">一切正常</div>
+                <div class="text-xs text-emerald-200/70">勾選表示本次維護地點設備運作正常；若有異常可取消勾選或直接填寫下方故障處理</div>
+              </div>
+            </div>
+            <span class="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold text-emerald-200">OK</span>
+          </label>
+
+          <!-- 故障及維修處理狀況 -->
+          <div id="faultSection" class="mt-4 space-y-3">
+            <div>
+              <label for="faultNotes" class="mb-1.5 block text-xs font-medium text-slate-300">
+                故障及維修處理狀況（選填／異常必填）
+              </label>
+              <textarea id="faultNotes" rows="4" oninput="updatePreview()"
+                placeholder="例如：&#10;- 三棚 Yamaha QL5 電源模組風扇異音，已清潔並觀察&#10;- AUDIO VAN Dante 主備線材接觸不良，已更換跳線&#10;- HDOB1 Intercom 腰包電池老化，待領料更換"
+                class="w-full rounded-xl border border-console-border bg-console-card px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"></textarea>
+            </div>
+
+            <!-- 快速帶入維修追蹤欄按鈕 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
+              <span class="text-xs text-amber-200/90">有需要後續跟進的異常嗎？可快速建立追蹤項目。</span>
+              <button type="button" onclick="quickCreateTrackerFromFault()"
+                class="rounded-lg border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/30">
+                + 轉入維修追蹤欄
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. 維修追蹤帶入設定 -->
+        <div class="rounded-2xl border border-console-border bg-console-panel p-4 sm:p-5 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <label class="flex cursor-pointer items-center gap-3">
+              <input id="includeOpenTrackers" type="checkbox" checked onchange="updatePreview()"
+                class="h-5 w-5 rounded accent-cyan-400" />
+              <div>
+                <div class="text-sm font-semibold text-white">在 LINE 回報中帶入「未完成／追蹤中」維修項目</div>
+                <div class="text-xs text-slate-400">自動列出狀態為 待處理、處理中、待料 的項目，方便群組同步進度</div>
+              </div>
+            </label>
+            <button type="button" onclick="switchTab('tracker')"
+              class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-slate-700">
+              前往追蹤欄
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側 LINE 預覽與操作區（5 欄） -->
+      <div class="lg:col-span-5">
+        <div class="sticky top-20 space-y-4 rounded-2xl border border-console-border bg-console-panel p-4 sm:p-5 shadow-xl">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#06C755]/20 text-xs font-bold text-[#06C755]">L</span>
+              <h2 class="text-sm font-bold text-white">LINE 群組貼文預覽</h2>
+            </div>
+            <span class="text-[11px] text-slate-400">即時同步</span>
+          </div>
+
+          <textarea id="linePreview" rows="18" readonly
+            class="w-full rounded-xl border border-slate-700/80 bg-[#080c14] p-3.5 font-mono text-xs leading-relaxed text-slate-100 focus:border-[#06C755] focus:outline-none sm:text-[13px]"></textarea>
+
+          <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <button type="button" onclick="copyLineReport()"
+              class="flex items-center justify-center gap-2 rounded-xl bg-[#06C755] px-4 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-[#06C755]/20 hover:bg-[#05b34c] active:scale-[0.99] transition">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              一鍵複製 LINE 報告
+            </button>
+            <button type="button" onclick="saveReportToHistory()"
+              class="flex items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-3 text-sm font-semibold text-cyan-200 hover:bg-cyan-500/25 transition">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+              </svg>
+              儲存至歷史紀錄
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-console-border pt-3 text-xs text-slate-400">
+            <button type="button" onclick="clearCurrentForm()" class="hover:text-rose-300 transition">
+              清空本次勾選與備註
+            </button>
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="exportBackupJSON()" class="hover:text-cyan-300 transition">匯出備份</button>
+              <label class="cursor-pointer hover:text-cyan-300 transition">
+                匯入備份
+                <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 2：維修追蹤欄 ==================== -->
+    <section id="view-tracker" class="hidden space-y-6">
+      <div class="rounded-2xl border border-console-border bg-console-panel p-4 sm:p-6 shadow-lg">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white sm:text-lg">新增維修追蹤項目</h2>
+            <p class="text-xs text-slate-400">追蹤未完修、待料或需跨班交接的設備問題，未完成項目可自動帶入 LINE 回報。</p>
+          </div>
+        </div>
+
+        <form onsubmit="addTrackerItem(event)" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <div class="lg:col-span-1">
+            <label class="mb-1 block text-xs text-slate-400">地點</label>
+            <select id="trackerLocation" required
+              class="w-full rounded-xl border border-console-border bg-console-card px-3 py-2.5 text-sm text-white focus:border-cyan-400 focus:outline-none"></select>
+          </div>
+          <div class="lg:col-span-2">
+            <label class="mb-1 block text-xs text-slate-400">設備／故障描述</label>
+            <input id="trackerIssue" type="text" required placeholder="例如：QL5 通道 12 推桿偶發斷訊"
+              class="w-full rounded-xl border border-console-border bg-console-card px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none" />
+          </div>
+          <div class="lg:col-span-1">
+            <label class="mb-1 block text-xs text-slate-400">負責人</label>
+            <input id="trackerOwner" type="text" placeholder="例如：王小明"
+              class="w-full rounded-xl border border-console-border bg-console-card px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none" />
+          </div>
+          <div class="lg:col-span-1">
+            <label class="mb-1 block text-xs text-slate-400">狀態</label>
+            <select id="trackerStatus"
+              class="w-full rounded-xl border border-console-border bg-console-card px-3 py-2.5 text-sm text-white focus:border-cyan-400 focus:outline-none">
+              <option value="待處理">待處理</option>
+              <option value="處理中">處理中</option>
+              <option value="待料">待料</option>
+              <option value="已完成">已完成</option>
+            </select>
+          </div>
+          <div class="lg:col-span-1">
+            <label class="mb-1 block text-xs text-slate-400">預計日期</label>
+            <input id="trackerDueDate" type="date"
+              class="w-full rounded-xl border border-console-border bg-console-card px-3 py-2.5 text-sm text-white focus:border-cyan-400 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-5">
+            <label class="mb-1 block text-xs text-slate-400">追蹤備註／料號</label>
+            <input id="trackerNote" type="text" placeholder="例如：已向器材組請購電源模組，預計週五到貨"
+              class="w-full rounded-xl border border-console-border bg-console-card px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none" />
+          </div>
+          <div class="flex items-end sm:col-span-2 lg:col-span-1">
+            <button type="submit"
+              class="w-full rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-cyan-400 transition">
+              + 加入追蹤
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 篩選與列表 -->
+      <div class="rounded-2xl border border-console-border bg-console-panel p-4 sm:p-6 shadow-lg">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-1.5" id="trackerFilterButtons">
+            <button type="button" data-filter="all" onclick="setTrackerFilter('all')" class="tracker-filter rounded-lg bg-cyan-500/20 border border-cyan-400/40 px-3 py-1.5 text-xs font-semibold text-cyan-200">全部</button>
+            <button type="button" data-filter="open" onclick="setTrackerFilter('open')" class="tracker-filter rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-300">未完成</button>
+            <button type="button" data-filter="待處理" onclick="setTrackerFilter('待處理')" class="tracker-filter rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-300">待處理</button>
+            <button type="button" data-filter="處理中" onclick="setTrackerFilter('處理中')" class="tracker-filter rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-300">處理中</button>
+            <button type="button" data-filter="待料" onclick="setTrackerFilter('待料')" class="tracker-filter rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-300">待料</button>
+            <button type="button" data-filter="已完成" onclick="setTrackerFilter('已完成')" class="tracker-filter rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-300">已完成</button>
+          </div>
+          <button type="button" onclick="copyTrackerOnlyToLine()"
+            class="rounded-xl border border-[#06C755]/40 bg-[#06C755]/15 px-3.5 py-2 text-xs font-semibold text-[#4ade80] hover:bg-[#06C755]/25">
+            複製未完成追蹤清單 (LINE)
+          </button>
+        </div>
+
+        <div id="trackerList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 3：歷史紀錄 ==================== -->
+    <section id="view-history" class="hidden space-y-4">
+      <div class="rounded-2xl border border-console-border bg-console-panel p-4 sm:p-6 shadow-lg">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white sm:text-lg">保養回報歷史紀錄</h2>
+            <p class="text-xs text-slate-400">儲存於本機瀏覽器，可隨時重新複製或刪除。</p>
+          </div>
+          <button type="button" onclick="clearHistoryConfirm()"
+            class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20">
+            清空歷史紀錄
+          </button>
+        </div>
+        <div id="historyList" class="space-y-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast 提示 -->
+  <div id="toastContainer" class="pointer-events-none fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <!-- 操作者名稱設定 Modal -->
+  <div id="operatorModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onclick="if(event.target===this) closeOperatorModal()">
+    <div class="w-full max-w-sm rounded-2xl border border-console-border bg-console-panel p-5 shadow-2xl">
+      <h3 class="text-base font-bold text-white">設定操作者名稱</h3>
+      <p class="mt-1 text-xs text-slate-400">用於標示本次回報或追蹤更新的填寫人。</p>
+      <input id="operatorNameInput" type="text" placeholder="例如：王小明" onkeydown="if(event.key==='Enter') saveOperatorName()"
+        class="mt-3 w-full rounded-xl border border-console-border bg-console-card px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none" />
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" onclick="closeOperatorModal()" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-medium text-slate-300 hover:text-white">取消</button>
+        <button type="button" onclick="saveOperatorName()" class="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-400">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自訂確認 Modal（取代 confirm()） -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onclick="if(event.target===this) resolveConfirmModal(false)">
+    <div class="w-full max-w-sm rounded-2xl border border-console-border bg-console-panel p-5 shadow-2xl">
+      <h3 id="confirmTitle" class="text-base font-bold text-white">確認操作</h3>
+      <p id="confirmMessage" class="mt-2 text-xs leading-relaxed text-slate-300"></p>
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" onclick="resolveConfirmModal(false)" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-medium text-slate-300 hover:text-white">取消</button>
+        <button type="button" onclick="resolveConfirmModal(true)" class="rounded-xl bg-rose-500 px-4 py-2 text-xs font-bold text-white hover:bg-rose-400">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 預設常數與狀態管理 ====================
+    const DEFAULT_LOCATIONS = [
+      '一棚', '二棚', '三棚', '四棚', '五棚',
+      '六棚', '七棚', '八棚', '十棚',
+      'A404混音室', 'HDOB1', 'HDOB2', 'AUDIO VAN', '4KOB', '成音庫房'
+    ];
+
+    const DEFAULT_STAFF = [
+      '成音值班A', '成音值班B', '轉播工程師', '庫房管理員'
+    ];
+
+    const STORAGE_KEYS = {
+      LOCATIONS: 'audio_maint_locations_v1',
+      LOCATIONS_MIGRATED_A404: 'audio_maint_locations_migrated_a404_v1',
+      STAFF: 'audio_maint_staff_v1',
+      TRACKER: 'audio_maint_tracker_v1',
+      HISTORY: 'audio_maint_history_v1',
+      OPERATOR: 'audio_maint_operator_v1'
+    };
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return Array.isArray(fallback) ? [...fallback] : fallback;
+        const parsed = JSON.parse(raw);
+        return parsed ?? (Array.isArray(fallback) ? [...fallback] : fallback);
+      } catch (err) {
+        console.error(`讀取本機資料失敗 (${key}):`, err);
+        return Array.isArray(fallback) ? [...fallback] : fallback;
+      }
+    }
+
+    function saveJSON(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (err) {
+        console.error(`儲存本機資料失敗 (${key}):`, err);
+      }
+    }
+
+    function migrateSavedLocations(rawLocations) {
+      if (!Array.isArray(rawLocations)) return [...DEFAULT_LOCATIONS];
+      let alreadyMigrated = false;
+      try {
+        alreadyMigrated = localStorage.getItem(STORAGE_KEYS.LOCATIONS_MIGRATED_A404) === '1';
+      } catch (_) {}
+
+      let next = rawLocations.filter((loc) => loc !== '九棚');
+
+      if (!alreadyMigrated) {
+        if (!next.includes('A404混音室')) {
+          const studioTenIdx = next.indexOf('十棚');
+          if (studioTenIdx >= 0) next.splice(studioTenIdx + 1, 0, 'A404混音室');
+          else next.push('A404混音室');
+        }
+        try {
+          localStorage.setItem(STORAGE_KEYS.LOCATIONS_MIGRATED_A404, '1');
+        } catch (err) {
+          console.error('寫入地點遷移旗標失敗:', err);
+        }
+      }
+
+      const changed = JSON.stringify(next) !== JSON.stringify(rawLocations);
+      if (changed) saveJSON(STORAGE_KEYS.LOCATIONS, next);
+      return next;
+    }
+
+    let state = {
+      locations: migrateSavedLocations(loadJSON(STORAGE_KEYS.LOCATIONS, DEFAULT_LOCATIONS)),
+      staff: loadJSON(STORAGE_KEYS.STAFF, DEFAULT_STAFF),
+      selectedLocations: new Set(),
+      selectedStaff: new Set(),
+      tracker: loadJSON(STORAGE_KEYS.TRACKER, []),
+      history: loadJSON(STORAGE_KEYS.HISTORY, []),
+      trackerFilter: 'all',
+      operatorName: (() => {
+        try { return localStorage.getItem(STORAGE_KEYS.OPERATOR) || ''; } catch (_) { return ''; }
+      })()
+    };
+
+    function getState() {
+      if (typeof state === 'undefined' || !state) {
+        state = {
+          locations: [...DEFAULT_LOCATIONS],
+          staff: [...DEFAULT_STAFF],
+          selectedLocations: new Set(),
+          selectedStaff: new Set(),
+          tracker: [],
+          history: [],
+          trackerFilter: 'all',
+          operatorName: ''
+        };
+      }
+      return state;
+    }
+
+    // ==================== 提示與確認視窗 ====================
+    let pendingConfirmCallback = null;
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const tone = type === 'error'
+        ? 'border-rose-400/40 bg-rose-950/95 text-rose-100'
+        : 'border-emerald-400/40 bg-slate-900/95 text-emerald-200';
+      toast.className = `toast-enter rounded-xl border px-4 py-2.5 text-xs font-medium shadow-xl ${tone}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 2600);
+    }
+
+    function showToastFallback(message, type = 'info') {
+      showToast(message, type);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      pendingConfirmCallback = onConfirm;
+      const titleEl = document.getElementById('confirmTitle');
+      const msgEl = document.getElementById('confirmMessage');
+      const modal = document.getElementById('confirmModal');
+      if (titleEl) titleEl.textContent = title;
+      if (msgEl) msgEl.textContent = message;
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function resolveConfirmModal(accepted) {
+      const modal = document.getElementById('confirmModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      const cb = pendingConfirmCallback;
+      pendingConfirmCallback = null;
+      if (accepted && typeof cb === 'function') cb();
+    }
+
+    function openOperatorModal() {
+      const currentState = getState();
+      const input = document.getElementById('operatorNameInput');
+      const modal = document.getElementById('operatorModal');
+      if (input) {
+        input.value = currentState.operatorName || '';
+      }
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (input) input.focus();
+      }
+    }
+
+    function closeOperatorModal() {
+      const modal = document.getElementById('operatorModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function saveOperatorName() {
+      const currentState = getState();
+      const input = document.getElementById('operatorNameInput');
+      const name = (input?.value || '').trim();
+      currentState.operatorName = name;
+      try { localStorage.setItem(STORAGE_KEYS.OPERATOR, name); } catch (_) {}
+      closeOperatorModal();
+      updatePreview();
+      showToast(name ? `已設定操作者：${name}` : '已清除操作者名稱');
+    }
+
+    // ==================== 時間與分頁切換 ====================
+    function formatLocalDatetimeValue(date = new Date()) {
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function formatDisplayDatetime(value) {
+      if (!value) return '未填寫';
+      const normalized = value.replace('T', ' ');
+      return normalized;
+    }
+
+    function resetDatetimeNow() {
+      const input = document.getElementById('reportDatetime');
+      if (input) {
+        input.value = formatLocalDatetimeValue(new Date());
+      }
+      updatePreview();
+    }
+
+    function switchTab(tabName) {
+      const tabs = ['report', 'tracker', 'history'];
+      tabs.forEach((t) => {
+        const btn = document.getElementById(`tab-${t}`);
+        const view = document.getElementById(`view-${t}`);
+        const active = t === tabName;
+        if (btn) {
+          btn.setAttribute('aria-selected', String(active));
+          btn.className = active
+            ? 'flex-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:flex-initial sm:text-sm bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 flex items-center justify-center gap-1.5'
+            : 'flex-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:flex-initial sm:text-sm text-slate-400 hover:text-white flex items-center justify-center gap-1.5';
+        }
+        if (view) {
+          view.classList.toggle('hidden', !active);
+        }
+      });
+
+      if (tabName === 'tracker') {
+        populateTrackerLocationSelect();
+        renderTrackerList();
+      } else if (tabName === 'history') {
+        renderHistoryList();
+      }
+    }
+
+    // ==================== 人員管理 ====================
+    function toggleManageStaff() {
+      const panel = document.getElementById('staffManagePanel');
+      if (!panel) return;
+      const willShow = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !willShow);
+      if (willShow) {
+        const input = document.getElementById('newStaffInput');
+        if (input) input.focus();
+      }
+    }
+
+    function addStaff() {
+      const currentState = getState();
+      const input = document.getElementById('newStaffInput');
+      if (!input) return;
+
+      const name = input.value.trim();
+      if (!name) {
+        showToast('請先輸入人員姓名', 'error');
+        input.focus();
+        return;
+      }
+
+      if (!Array.isArray(currentState.staff)) {
+        currentState.staff = [...DEFAULT_STAFF];
+      }
+
+      if (!currentState.staff.includes(name)) {
+        currentState.staff.push(name);
+        saveJSON(STORAGE_KEYS.STAFF, currentState.staff);
+      }
+
+      currentState.selectedStaff.add(name);
+      input.value = '';
+      input.focus();
+
+      renderStaffChips();
+      updatePreview();
+      showToast(`已新增人員：${name}`);
+    }
+
+    function removeStaff(name, event) {
+      if (event) event.stopPropagation();
+      const currentState = getState();
+      currentState.staff = currentState.staff.filter((s) => s !== name);
+      currentState.selectedStaff.delete(name);
+      saveJSON(STORAGE_KEYS.STAFF, currentState.staff);
+      renderStaffChips();
+      updatePreview();
+      showToast(`已移除人員：${name}`);
+    }
+
+    function toggleStaffSelection(name) {
+      const currentState = getState();
+      if (currentState.selectedStaff.has(name)) {
+        currentState.selectedStaff.delete(name);
+      } else {
+        currentState.selectedStaff.add(name);
+      }
+      renderStaffChips();
+      updatePreview();
+    }
+
+    function renderStaffChips() {
+      const currentState = getState();
+      const container = document.getElementById('staffChips');
+      const countEl = document.getElementById('selectedStaffCount');
+      const showDelete = !document.getElementById('staffManagePanel')?.classList.contains('hidden');
+
+      if (countEl) {
+        countEl.textContent = `已選 ${currentState.selectedStaff.size} 人`;
+      }
+      if (!container) return;
+
+      container.innerHTML = '';
+      currentState.staff.forEach((name) => {
+        const selected = currentState.selectedStaff.has(name);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => toggleStaffSelection(name);
+        btn.className = `chip-btn inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold sm:text-sm ${
+          selected
+            ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200 shadow-sm'
+            : 'border-console-border bg-console-card text-slate-300 hover:border-slate-500 hover:text-white'
+        }`;
+
+        const label = document.createElement('span');
+        label.textContent = name;
+        btn.appendChild(label);
+
+        if (showDelete) {
+          const del = document.createElement('span');
+          del.textContent = '×';
+          del.className = 'ml-0.5 rounded px-1 text-slate-400 hover:bg-rose-500/30 hover:text-rose-200';
+          del.onclick = (e) => removeStaff(name, e);
+          btn.appendChild(del);
+        }
+        container.appendChild(btn);
+      });
+    }
+
+    // ==================== 地點管理 ====================
+    function toggleLocationSelection(loc) {
+      const currentState = getState();
+      if (currentState.selectedLocations.has(loc)) {
+        currentState.selectedLocations.delete(loc);
+      } else {
+        currentState.selectedLocations.add(loc);
+      }
+      renderLocationChips();
+      updatePreview();
+    }
+
+    function selectStudiosOnly() {
+      const currentState = getState();
+      const studios = currentState.locations.filter((loc) => loc.endsWith('棚'));
+      currentState.selectedLocations = new Set(studios);
+      renderLocationChips();
+      updatePreview();
+    }
+
+    function selectAllLocations() {
+      const currentState = getState();
+      currentState.selectedLocations = new Set(currentState.locations);
+      renderLocationChips();
+      updatePreview();
+    }
+
+    function clearLocations() {
+      const currentState = getState();
+      currentState.selectedLocations.clear();
+      renderLocationChips();
+      updatePreview();
+    }
+
+    function addLocation() {
+      const currentState = getState();
+      const input = document.getElementById('newLocationInput');
+      if (!input) return;
+      const loc = input.value.trim();
+      if (!loc) {
+        showToast('請先輸入地點名稱', 'error');
+        input.focus();
+        return;
+      }
+      if (loc === '九棚') {
+        showToast('已停用九棚，請改選其他棚別或自訂地點', 'error');
+        return;
+      }
+      if (!currentState.locations.includes(loc)) {
+        currentState.locations.push(loc);
+        saveJSON(STORAGE_KEYS.LOCATIONS, currentState.locations);
+      }
+      currentState.selectedLocations.add(loc);
+      input.value = '';
+      renderLocationChips();
+      populateTrackerLocationSelect();
+      updatePreview();
+      showToast(`已新增地點：${loc}`);
+    }
+
+    function resetDefaultLocations() {
+      const currentState = getState();
+      currentState.locations = [...DEFAULT_LOCATIONS];
+      currentState.selectedLocations = new Set(
+        [...currentState.selectedLocations].filter((loc) => currentState.locations.includes(loc))
+      );
+      saveJSON(STORAGE_KEYS.LOCATIONS, currentState.locations);
+      try { localStorage.setItem(STORAGE_KEYS.LOCATIONS_MIGRATED_A404, '1'); } catch (_) {}
+      renderLocationChips();
+      populateTrackerLocationSelect();
+      updatePreview();
+      showToast('已重設為預設地點清單（含 A404混音室、不含九棚）');
+    }
+
+    function renderLocationChips() {
+      const currentState = getState();
+      const container = document.getElementById('locationChips');
+      const countEl = document.getElementById('selectedLocationCount');
+
+      if (countEl) {
+        countEl.textContent = `已選 ${currentState.selectedLocations.size} 處`;
+      }
+      if (!container) return;
+
+      container.innerHTML = '';
+      currentState.locations.forEach((loc) => {
+        const selected = currentState.selectedLocations.has(loc);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => toggleLocationSelection(loc);
+        btn.className = `chip-btn rounded-xl border px-3 py-2.5 text-center text-xs font-semibold sm:text-sm ${
+          selected
+            ? 'border-indigo-400/70 bg-indigo-500/25 text-indigo-100 shadow-sm'
+            : 'border-console-border bg-console-card text-slate-300 hover:border-slate-500 hover:text-white'
+        }`;
+        btn.textContent = loc;
+        container.appendChild(btn);
+      });
+    }
+
+    function populateTrackerLocationSelect() {
+      const currentState = getState();
+      const select = document.getElementById('trackerLocation');
+      if (!select) return;
+      const prev = select.value;
+      select.innerHTML = '';
+      currentState.locations.forEach((loc) => {
+        const opt = document.createElement('option');
+        opt.value = loc;
+        opt.textContent = loc;
+        select.appendChild(opt);
+      });
+      if (prev && currentState.locations.includes(prev)) {
+        select.value = prev;
+      }
+    }
+
+    // ==================== 設備狀況與 LINE 報告 ====================
+    function handleNormalChange() {
+      const checkbox = document.getElementById('allNormalCheckbox');
+      const faultNotes = document.getElementById('faultNotes');
+      if (checkbox && !checkbox.checked && faultNotes && !faultNotes.value.trim()) {
+        faultNotes.focus();
+      }
+      updatePreview();
+    }
+
+    function buildLineReportText() {
+      const currentState = getState();
+      const dtValue = document.getElementById('reportDatetime')?.value || formatLocalDatetimeValue();
+      const allNormal = Boolean(document.getElementById('allNormalCheckbox')?.checked);
+      const faultNotes = (document.getElementById('faultNotes')?.value || '').trim();
+      const includeOpenTrackers = Boolean(document.getElementById('includeOpenTrackers')?.checked);
+
+      const staffList = currentState.staff.filter((s) => currentState.selectedStaff.has(s));
+      const locList = currentState.locations.filter((l) => currentState.selectedLocations.has(l));
+
+      const lines = [
+        '🎛️【成音設備維護保養回報】',
+        `📅 時間：${formatDisplayDatetime(dtValue)}`,
+        `👷 人員：${staffList.length ? staffList.join('、') : '未勾選'}`,
+        `📍 地點：${locList.length ? locList.join('、') : '未勾選'}`
+      ];
+
+      if (currentState.operatorName) {
+        lines.push(`✍️ 填寫人：${currentState.operatorName}`);
+      }
+
+      if (allNormal && !faultNotes) {
+        lines.push('🟢 狀況：一切正常');
+      } else if (allNormal && faultNotes) {
+        lines.push('🟡 狀況：大致正常，另附處理／備註：');
+        lines.push(faultNotes);
+      } else {
+        lines.push('🔴 狀況：異常／故障及處理：');
+        lines.push(faultNotes || '（未填寫故障及維修處理說明）');
+      }
+
+      if (includeOpenTrackers) {
+        const openItems = currentState.tracker.filter((item) => item.status !== '已完成');
+        lines.push('');
+        lines.push(`🔧 維修追蹤中（${openItems.length}）：`);
+        if (!openItems.length) {
+          lines.push('・目前無未完成追蹤項目');
+        } else {
+          openItems.forEach((item, idx) => {
+            const owner = item.owner ? ` / ${item.owner}` : '';
+            const due = item.dueDate ? ` / 預定 ${item.dueDate}` : '';
+            lines.push(`${idx + 1}. [${item.status}] ${item.location} - ${item.issue}${owner}${due}`);
+            if (item.note) lines.push(`   備註：${item.note}`);
+          });
+        }
+      }
+
+      return lines.join('\n');
+    }
+
+    function updatePreview() {
+      const preview = document.getElementById('linePreview');
+      if (preview) {
+        preview.value = buildLineReportText();
+      }
+      updateTrackerBadge();
+    }
+
+    async function copyTextToClipboard(text, successMsg) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg);
+          return;
+        }
+      } catch (_) {}
+
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (err) {
+        console.error('複製失敗:', err);
+        showToast('複製失敗，請手動選取預覽文字複製', 'error');
+      } finally {
+        document.body.removeChild(temp);
+      }
+    }
+
+    function copyLineReport() {
+      copyTextToClipboard(buildLineReportText(), '已複製 LINE 回報內容');
+    }
+
+    function saveReportToHistory() {
+      const currentState = getState();
+      const dtValue = document.getElementById('reportDatetime')?.value || formatLocalDatetimeValue();
+      const text = buildLineReportText();
+      const entry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        datetime: dtValue,
+        staff: currentState.staff.filter((s) => currentState.selectedStaff.has(s)),
+        locations: currentState.locations.filter((l) => currentState.selectedLocations.has(l)),
+        allNormal: Boolean(document.getElementById('allNormalCheckbox')?.checked),
+        text
+      };
+      currentState.history.unshift(entry);
+      saveJSON(STORAGE_KEYS.HISTORY, currentState.history);
+      showToast('已儲存至歷史紀錄');
+    }
+
+    function clearCurrentForm() {
+      const currentState = getState();
+      currentState.selectedLocations.clear();
+      currentState.selectedStaff.clear();
+      const normalCb = document.getElementById('allNormalCheckbox');
+      const faultNotes = document.getElementById('faultNotes');
+      if (normalCb) normalCb.checked = true;
+      if (faultNotes) faultNotes.value = '';
+      resetDatetimeNow();
+      renderLocationChips();
+      renderStaffChips();
+      updatePreview();
+      showToast('已清空本次勾選與備註');
+    }
+
+    // ==================== 維修追蹤欄 ====================
+    function updateTrackerBadge() {
+      const currentState = getState();
+      const badge = document.getElementById('openTrackerBadge');
+      if (!badge) return;
+      const openCount = currentState.tracker.filter((i) => i.status !== '已完成').length;
+      badge.textContent = String(openCount);
+    }
+
+    function quickCreateTrackerFromFault() {
+      const currentState = getState();
+      const notes = (document.getElementById('faultNotes')?.value || '').trim();
+      const firstLoc = currentState.locations.find((l) => currentState.selectedLocations.has(l)) || currentState.locations[0] || '一棚';
+      const firstStaff = currentState.staff.find((s) => currentState.selectedStaff.has(s)) || currentState.operatorName || '';
+
+      switchTab('tracker');
+      const locSelect = document.getElementById('trackerLocation');
+      const issueInput = document.getElementById('trackerIssue');
+      const ownerInput = document.getElementById('trackerOwner');
+      if (locSelect) locSelect.value = firstLoc;
+      if (issueInput) {
+        issueInput.value = notes ? notes.split('\n')[0].replace(/^[-•・\s]+/, '').slice(0, 80) : '';
+        issueInput.focus();
+      }
+      if (ownerInput && !ownerInput.value) ownerInput.value = firstStaff;
+      showToast('已帶入地點與人員，請確認故障描述後加入追蹤');
+    }
+
+    function addTrackerItem(event) {
+      event.preventDefault();
+      const currentState = getState();
+      const location = document.getElementById('trackerLocation')?.value || '一棚';
+      const issue = (document.getElementById('trackerIssue')?.value || '').trim();
+      const owner = (document.getElementById('trackerOwner')?.value || '').trim();
+      const status = document.getElementById('trackerStatus')?.value || '待處理';
+      const dueDate = document.getElementById('trackerDueDate')?.value || '';
+      const note = (document.getElementById('trackerNote')?.value || '').trim();
+
+      if (!issue) {
+        showToast('請填寫設備／故障描述', 'error');
+        return;
+      }
+
+      currentState.tracker.unshift({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        location,
+        issue,
+        owner,
+        status,
+        dueDate,
+        note,
+        updatedAt: formatDisplayDatetime(formatLocalDatetimeValue())
+      });
+
+      saveJSON(STORAGE_KEYS.TRACKER, currentState.tracker);
+      event.target.reset();
+      populateTrackerLocationSelect();
+      renderTrackerList();
+      updatePreview();
+      showToast('已新增維修追蹤項目');
+    }
+
+    function setTrackerFilter(filter) {
+      const currentState = getState();
+      currentState.trackerFilter = filter;
+      document.querySelectorAll('.tracker-filter').forEach((btn) => {
+        const active = btn.dataset.filter === filter;
+        btn.className = active
+          ? 'tracker-filter rounded-lg bg-cyan-500/20 border border-cyan-400/40 px-3 py-1.5 text-xs font-semibold text-cyan-200'
+          : 'tracker-filter rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-300 hover:text-white';
+      });
+      renderTrackerList();
+    }
+
+    function updateTrackerStatus(id, newStatus) {
+      const currentState = getState();
+      const item = currentState.tracker.find((t) => t.id === id);
+      if (!item) return;
+      item.status = newStatus;
+      item.updatedAt = formatDisplayDatetime(formatLocalDatetimeValue());
+      saveJSON(STORAGE_KEYS.TRACKER, currentState.tracker);
+      renderTrackerList();
+      updatePreview();
+      showToast(`已更新狀態為「${newStatus}」`);
+    }
+
+    function deleteTrackerItem(id) {
+      openConfirmModal('刪除追蹤項目', '確定要刪除這筆維修追蹤紀錄嗎？此操作無法復原。', () => {
+        const currentState = getState();
+        currentState.tracker = currentState.tracker.filter((t) => t.id !== id);
+        saveJSON(STORAGE_KEYS.TRACKER, currentState.tracker);
+        renderTrackerList();
+        updatePreview();
+        showToast('已刪除追蹤項目');
+      });
+    }
+
+    function copyTrackerOnlyToLine() {
+      const currentState = getState();
+      const openItems = currentState.tracker.filter((t) => t.status !== '已完成');
+      const lines = ['🔧【成音維修追蹤清單】'];
+      if (!openItems.length) {
+        lines.push('目前無未完成追蹤項目。');
+      } else {
+        openItems.forEach((item, i) => {
+          const owner = item.owner ? ` / ${item.owner}` : '';
+          const due = item.dueDate ? ` / 預定 ${item.dueDate}` : '';
+          lines.push(`${i + 1}. [${item.status}] ${item.location} - ${item.issue}${owner}${due}`);
+          if (item.note) lines.push(`   備註：${item.note}`);
+        });
+      }
+      copyTextToClipboard(lines.join('\n'), '已複製未完成維修追蹤清單');
+    }
+
+    function renderTrackerList() {
+      const currentState = getState();
+      const list = document.getElementById('trackerList');
+      if (!list) return;
+
+      const filter = currentState.trackerFilter;
+      const items = currentState.tracker.filter((item) => {
+        if (filter === 'all') return true;
+        if (filter === 'open') return item.status !== '已完成';
+        return item.status === filter;
+      });
+
+      if (!items.length) {
+        list.innerHTML = '<div class="rounded-xl border border-dashed border-console-border p-8 text-center text-sm text-slate-400">目前沒有符合條件的維修追蹤項目。</div>';
+        return;
+      }
+
+      const badgeMap = {
+        '待處理': 'bg-rose-500/20 text-rose-200 border-rose-400/30',
+        '處理中': 'bg-amber-500/20 text-amber-200 border-amber-400/30',
+        '待料': 'bg-indigo-500/20 text-indigo-200 border-indigo-400/30',
+        '已完成': 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30'
+      };
+
+      list.innerHTML = '';
+      items.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'rounded-xl border border-console-border bg-console-card p-4 transition hover:border-slate-600';
+
+        const top = document.createElement('div');
+        top.className = 'flex flex-wrap items-start justify-between gap-3';
+
+        const info = document.createElement('div');
+        info.className = 'space-y-1';
+
+        const headerRow = document.createElement('div');
+        headerRow.className = 'flex flex-wrap items-center gap-2';
+
+        const locTag = document.createElement('span');
+        locTag.className = 'rounded-md bg-slate-800 px-2 py-0.5 text-xs font-bold text-cyan-300';
+        locTag.textContent = item.location;
+
+        const statusTag = document.createElement('span');
+        statusTag.className = `rounded-md border px-2 py-0.5 text-xs font-semibold ${badgeMap[item.status] || 'bg-slate-800 text-slate-200 border-slate-700'}`;
+        statusTag.textContent = item.status;
+
+        const issueEl = document.createElement('span');
+        issueEl.className = 'text-sm font-bold text-white';
+        issueEl.textContent = item.issue;
+
+        headerRow.append(locTag, statusTag, issueEl);
+        info.appendChild(headerRow);
+
+        const meta = document.createElement('div');
+        meta.className = 'text-xs text-slate-400';
+        const parts = [];
+        if (item.owner) parts.push(`負責人：${item.owner}`);
+        if (item.dueDate) parts.push(`預計日期：${item.dueDate}`);
+        if (item.updatedAt) parts.push(`更新：${item.updatedAt}`);
+        meta.textContent = parts.join(' · ') || '無額外資訊';
+        info.appendChild(meta);
+
+        if (item.note) {
+          const noteEl = document.createElement('p');
+          noteEl.className = 'text-xs text-slate-300';
+          noteEl.textContent = `備註：${item.note}`;
+          info.appendChild(noteEl);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-2';
+
+        const select = document.createElement('select');
+        select.className = 'rounded-lg border border-console-border bg-console-panel px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none';
+        ['待處理', '處理中', '待料', '已完成'].forEach((st) => {
+          const opt = document.createElement('option');
+          opt.value = st;
+          opt.textContent = st;
+          if (st === item.status) opt.selected = true;
+          select.appendChild(opt);
+        });
+        select.onchange = (e) => updateTrackerStatus(item.id, e.target.value);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-300 hover:bg-rose-500/20';
+        delBtn.textContent = '刪除';
+        delBtn.onclick = () => deleteTrackerItem(item.id);
+
+        actions.append(select, delBtn);
+        top.append(info, actions);
+        card.appendChild(top);
+        list.appendChild(card);
+      });
+    }
+
+    // ==================== 歷史紀錄 ====================
+    function renderHistoryList() {
+      const currentState = getState();
+      const list = document.getElementById('historyList');
+      if (!list) return;
+
+      if (!currentState.history.length) {
+        list.innerHTML = '<div class="rounded-xl border border-dashed border-console-border p-8 text-center text-sm text-slate-400">尚無歷史回報紀錄。</div>';
+        return;
+      }
+
+      list.innerHTML = '';
+      currentState.history.forEach((entry) => {
+        const card = document.createElement('div');
+        card.className = 'rounded-xl border border-console-border bg-console-card p-4 space-y-2.5';
+
+        const head = document.createElement('div');
+        head.className = 'flex flex-wrap items-center justify-between gap-2';
+
+        const title = document.createElement('div');
+        title.className = 'text-xs font-semibold text-cyan-300';
+        title.textContent = `${formatDisplayDatetime(entry.datetime)} · ${entry.locations?.join('、') || '未勾選地點'}`;
+
+        const btns = document.createElement('div');
+        btns.className = 'flex items-center gap-2';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'rounded-lg border border-[#06C755]/40 bg-[#06C755]/15 px-2.5 py-1 text-xs font-semibold text-[#4ade80] hover:bg-[#06C755]/25';
+        copyBtn.textContent = '複製內容';
+        copyBtn.onclick = () => copyTextToClipboard(entry.text, '已複製歷史回報');
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-500/20';
+        delBtn.textContent = '刪除';
+        delBtn.onclick = () => {
+          currentState.history = currentState.history.filter((h) => h.id !== entry.id);
+          saveJSON(STORAGE_KEYS.HISTORY, currentState.history);
+          renderHistoryList();
+          showToast('已刪除歷史紀錄');
+        };
+
+        btns.append(copyBtn, delBtn);
+        head.append(title, btns);
+
+        const pre = document.createElement('pre');
+        pre.className = 'overflow-x-auto rounded-lg bg-[#080c14] p-3 font-mono text-xs text-slate-200 whitespace-pre-wrap';
+        pre.textContent = entry.text;
+
+        card.append(head, pre);
+        list.appendChild(card);
+      });
+    }
+
+    function clearHistoryConfirm() {
+      openConfirmModal('清空歷史紀錄', '確定要清空所有本機歷史回報紀錄嗎？此操作無法復原。', () => {
+        const currentState = getState();
+        currentState.history = [];
+        saveJSON(STORAGE_KEYS.HISTORY, currentState.history);
+        renderHistoryList();
+        showToast('已清空歷史紀錄');
+      });
+    }
+
+    // ==================== 備份匯出與匯入 ====================
+    function exportBackupJSON() {
+      const currentState = getState();
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        locations: currentState.locations,
+        staff: currentState.staff,
+        tracker: currentState.tracker,
+        history: currentState.history
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `audio-maintenance-backup-${formatLocalDatetimeValue().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出備份 JSON');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          const currentState = getState();
+
+          if (Array.isArray(parsed.locations)) {
+            currentState.locations = migrateSavedLocations(parsed.locations);
+            saveJSON(STORAGE_KEYS.LOCATIONS, currentState.locations);
+          }
+          if (Array.isArray(parsed.staff)) {
+            currentState.staff = parsed.staff;
+            saveJSON(STORAGE_KEYS.STAFF, currentState.staff);
+          }
+          if (Array.isArray(parsed.tracker)) {
+            currentState.tracker = parsed.tracker;
+            saveJSON(STORAGE_KEYS.TRACKER, currentState.tracker);
+          }
+          if (Array.isArray(parsed.history)) {
+            currentState.history = parsed.history;
+            saveJSON(STORAGE_KEYS.HISTORY, currentState.history);
+          }
+
+          renderLocationChips();
+          renderStaffChips();
+          populateTrackerLocationSelect();
+          renderTrackerList();
+          renderHistoryList();
+          updatePreview();
+          showToast('備份匯入完成');
+        } catch (err) {
+          console.error('匯入備份失敗:', err);
+          showToast('備份檔案格式不正確', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== 初始化 ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      resetDatetimeNow();
+      renderLocationChips();
+      renderStaffChips();
+      populateTrackerLocationSelect();
+      renderTrackerList();
+      renderHistoryList();
+      updatePreview();
+    });
+  </script>
+</body>
+</html>
